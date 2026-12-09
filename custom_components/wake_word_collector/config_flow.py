@@ -16,6 +16,7 @@ from homeassistant.util import slugify
 
 from .collect import CollectorError, Phrases
 from .const import (
+    CONF_ALLOW_CONSENSUS_POSITIVE,
     CONF_ALLOW_CONSENSUS_REVIEW,
     CONF_CONTROL,
     CONF_ESPHOME_URL,
@@ -45,9 +46,8 @@ def _schema(values: dict[str, Any], with_phrase: bool, trainer: bool = False) ->
     schema[vol.Optional(CONF_CONTROL, description={"suggested_value": values.get(CONF_CONTROL, "")})] = TEXT
     schema[vol.Optional(CONF_STORAGE, description={"suggested_value": values.get(CONF_STORAGE, "")})] = TEXT
     if trainer:
-        schema[vol.Optional(CONF_ALLOW_CONSENSUS_REVIEW, default=values.get(CONF_ALLOW_CONSENSUS_REVIEW, False))] = (
-            sel.BooleanSelector()
-        )
+        for option in (CONF_ALLOW_CONSENSUS_REVIEW, CONF_ALLOW_CONSENSUS_POSITIVE):
+            schema[vol.Optional(option, default=values.get(option, False))] = sel.BooleanSelector()
         schema[vol.Optional(CONF_TRAINER_URL, description={"suggested_value": values.get(CONF_TRAINER_URL, "")})] = URL
         schema[
             vol.Optional(CONF_TRAINER_TOKEN, description={"suggested_value": values.get(CONF_TRAINER_TOKEN, "")})

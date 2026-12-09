@@ -83,7 +83,7 @@ einen zweiten Lauf desselben Trainer-Dienstes bleiben wirksam.
 Die vollständige [Trainer-Anleitung zur HA-Prüfung](https://renewable-energy-design.gitbook.io/renewable-energy-design-docs/uebersicht/wake-word-trainer/home-assistant/home-assistant-review)
 beschreibt Snapshots, Konfiguration, lokale gezielte Abrufe und Fehlerfälle.
 
-## Begrenzte automatische Negativentscheidungen
+## Begrenzte automatische Entscheidungen
 
 Dieser Ablauf benötigt kompatible Collector-/Trainer-Releases mit der
 Konsens-Review-Schnittstelle; deren Release-Hinweise bestimmen die
@@ -111,6 +111,17 @@ Reviewroute auch bei gültigem Recorder-Token. Ein Tokenwechsel allein schaltet
 sie nicht ein. Erst den Wechsel aller Verbraucher prüfen, dann eine passende
 Konsensrichtlinie und diese zusätzliche Schreibberechtigung freigeben.
 
+Ab Collector 0.6.0 und Trainer 0.7.0 kann der Trainer auch echte Aufrufe
+übernehmen: Beide STT-Modelle schreiben das Aktivierungswort des Projekts,
+und jeder kalibrierte Teacher bewertet den Clip mindestens mit
+`min_positive_teacher_score`. Grund ist `wake_word_teacher_stt_consensus`,
+die Auslösung landet unter den freigegebenen Aufnahmen und geht damit ins
+nächste Training. Dafür gibt es die eigene, ebenfalls standardmäßig
+ausgeschaltete Option **Automatische Aufruf-Entscheidungen erlauben**. Die
+Negativfreigabe allein erlaubt keine Positive und umgekehrt. Auch diese
+Entscheidungen stehen in `analysis_decisions.jsonl` und lassen sich in der
+Karte als Negativ oder Fehlaufnahme zurücknehmen.
+
 Der Recorder-Token lässt sich über **Neu konfigurieren** am vorhandenen
 Integrationseintrag ersetzen. Der Passwortdialog zeigt keinen bisherigen Wert
 und ändert weder Phrase noch Speicherort oder Trainerzugang. Der bestehende
@@ -133,8 +144,8 @@ flowchart TD
 ```
 
 Der Trainer sendet den Entscheid per POST an die vorhandene tokenisierte
-Audio-Review-Route. Ausschließlich ungeprüfte `triggers` dürfen negativ werden;
-Positive können darüber nicht freigegeben werden. Der Audiohash wird atomar
+Audio-Review-Route. Ausschließlich ungeprüfte `triggers` dürfen eingeordnet
+werden; jede Richtung braucht ihre eigene Option. Der Audiohash wird atomar
 mit der Verschiebung geprüft. Nach Schnitt oder bereits erfolgter Bewertung
 wird die Entscheidung mit 409 abgelehnt. `analysis_decisions.jsonl` hält
 Teacher-Hashes und Prüfkennung privat fest.

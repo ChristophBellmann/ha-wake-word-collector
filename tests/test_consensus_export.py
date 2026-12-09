@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from custom_components.wake_word_collector.const import CONF_ALLOW_CONSENSUS_REVIEW
+from custom_components.wake_word_collector.const import CONF_ALLOW_CONSENSUS_POSITIVE, CONF_ALLOW_CONSENSUS_REVIEW
 
 from .test_collect import speech, wav_bytes
 from .test_integration import TOKEN, entry  # noqa: F401
@@ -103,5 +103,61 @@ async def test_default_option_never_grants_consensus_write_access(entry, hass_cl
     client = await hass_client_no_auth()
     url = "/api/wake_word_collector/export/hey_nova/review/triggers/bath/" + record["filename"]
     response = await client.post(url, json={"decision": "negative"}, headers={"X-Wakeword-Token": TOKEN})
+    assert response.status == 403
+    assert (await collector.async_list())[0]["category"] == "triggers"
+
+
+def _accept(record):
+    return {
+        "decision": "accept",
+        "sha256": record["sha256"],
+        "review_id": "nightly_run",
+        "teacher_hashes": ["a" * 64],
+        "reason": "wake_word_teacher_stt_consensus",
+    }
+
+
+async def test_positive_consensus_needs_its_own_option(consensus_entry, hass, hass_client_no_auth):
+    collector = consensus_entry.runtime_data
+    [record] = await collector.async_add("bath", "", wav_bytes(speech(3)), "trigger")
+    url = "/api/wake_word_collector/export/hey_nova/review/triggers/bath/" + record["filename"]
+    client = await hass_client_no_auth()
+    headers = {"X-Wakeword-Token": TOKEN}
+    # The negative option alone never lets the trainer add positives.
+    assert (await client.post(url, json=_accept(record), headers=headers)).status == 403
+    with patch.object(hass.config_entries, "async_reload", AsyncMock(return_value=True)):
+        hass.config_entries.async_update_entry(
+            consensus_entry, options={**consensus_entry.options, CONF_ALLOW_CONSENSUS_POSITIVE: True}
+        )
+        await hass.async_block_till_done()
+    # A negative reason cannot carry an accept, nor the positive reason a negative.
+    wrong = {**_accept(record), "reason": "no_wake_word_teacher_stt_consensus"}
+    assert (await client.post(url, json=wrong, headers=headers)).status == 400
+    wrong = {**_accept(record), "decision": "negative"}
+    assert (await client.post(url, json=wrong, headers=headers)).status == 400
+    assert (await client.post(url, json={**_accept(record), "sha256": "0" * 64}, headers=headers)).status == 409
+    response = await client.post(url, json=_accept(record), headers=headers)
+    assert response.status == 200
+    assert (await response.json())["category"] == "candidates"
+    [item] = await collector.async_list()
+    assert item["category"] == "candidates" and item["auto_positive"] is True and item["auto_negative"] is False
+    evidence = json.loads((collector.store.root / "analysis_decisions.jsonl").read_text().splitlines()[0])
+    assert evidence["decision"] == "accept"
+    assert evidence["evidence"]["reason"] == "wake_word_teacher_stt_consensus"
+    # Recoverable through the ordinary review action.
+    await collector.async_review("candidates", "bath", record["filename"], "negative")
+    assert (await collector.async_list())[0]["category"] == "negatives"
+
+
+async def test_positive_option_alone_never_allows_negatives(entry, hass, hass_client_no_auth):  # noqa: F811
+    with patch.object(hass.config_entries, "async_reload", AsyncMock(return_value=True)):
+        hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_ALLOW_CONSENSUS_POSITIVE: True})
+        await hass.async_block_till_done()
+    collector = entry.runtime_data
+    [record] = await collector.async_add("bath", "", wav_bytes(speech(3)), "trigger")
+    url = "/api/wake_word_collector/export/hey_nova/review/triggers/bath/" + record["filename"]
+    client = await hass_client_no_auth()
+    negative = {**_accept(record), "decision": "negative", "reason": "no_wake_word_teacher_stt_consensus"}
+    response = await client.post(url, json=negative, headers={"X-Wakeword-Token": TOKEN})
     assert response.status == 403
     assert (await collector.async_list())[0]["category"] == "triggers"

@@ -55,7 +55,8 @@
           "trainer_token": "Trainer token",
           "rollout_config": "Model rollout configuration",
           "esphome_url": "ESPHome Device Builder",
-          "allow_consensus_review": "Allow automatic negative review decisions"
+          "allow_consensus_review": "Allow automatic negative review decisions",
+          "allow_consensus_positive": "Allow automatic wake word review decisions"
         },
         "data_description": {
           "variants": "Comma separated transcriptions that also count, e.g. hey jarvas, hi jarvis. A recording that consists only of these, once or several times, is ready for training; repetitions are split into single clips.",
@@ -65,7 +66,8 @@
           "trainer_token": "The token in the service's token_file.",
           "rollout_config": "Optional: the model_update YAML file next to your ESPHome configurations, e.g. esphome/wake-word-model.yaml (relative to the Home Assistant configuration folder). Empty: no rollout from Home Assistant.",
           "esphome_url": "Optional, e.g. http://127.0.0.1:6052. Empty: the ESPHome Device Builder add-on known to the ESPHome integration.",
-          "allow_consensus_review": "Off by default. Allows the authenticated trainer to classify unconfirmed triggers as negatives. Enable only after a verified token change and an approved consensus policy."
+          "allow_consensus_review": "Off by default. Allows the authenticated trainer to classify unconfirmed triggers as negatives. Enable only after a verified token change and an approved consensus policy.",
+          "allow_consensus_positive": "Off by default. Allows the authenticated trainer to accept unconfirmed triggers as the wake word when both speech recognizers write it and every calibrated teacher scores high. Each decision is logged and can be undone in the card."
         }
       }
     },

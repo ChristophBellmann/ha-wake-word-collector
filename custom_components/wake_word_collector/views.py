@@ -36,6 +36,7 @@ from .collect import (
 )
 from .const import (
     AUDIO_URL,
+    CONF_ALLOW_CONSENSUS_POSITIVE,
     CONF_ALLOW_CONSENSUS_REVIEW,
     DOMAIN,
     EXPORT_URL,
@@ -52,9 +53,16 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 REVIEW_CATEGORIES = (TRIGGERS, NEEDS_REVIEW, LEGACY_REVIEW)
-# Reasons the workstation may give for an automatic negative: a known phrase,
-# or no wake word in two STT models. Both need a calibrated low teacher score.
-CONSENSUS_REASONS = ("known_negative_teacher_stt_consensus", "no_wake_word_teacher_stt_consensus")
+# Reasons the workstation may give, with the option that allows them. Negative:
+# a known phrase or no wake word in two STT models, both with a calibrated low
+# teacher score. Accept: both STT models write the wake word, teachers high.
+CONSENSUS_REASONS = {
+    "negative": (
+        CONF_ALLOW_CONSENSUS_REVIEW,
+        ("known_negative_teacher_stt_consensus", "no_wake_word_teacher_stt_consensus"),
+    ),
+    "accept": (CONF_ALLOW_CONSENSUS_POSITIVE, ("wake_word_teacher_stt_consensus",)),
+}
 
 
 def _collectors(request: web.Request) -> list[Collector]:
@@ -279,7 +287,8 @@ class ReviewAudioView(HomeAssistantView):
         collector = _by_slug(request, slug)
         if collector is None or not _authorized(request, collector):
             return self.json_message("authentication failed", 401)
-        if collector.entry.options.get(CONF_ALLOW_CONSENSUS_REVIEW) is not True:
+        options = collector.entry.options
+        if not any(options.get(option) is True for option, _ in CONSENSUS_REASONS.values()):
             return self.json_message("automatic review is not enabled by the administrator", 403)
         if category != TRIGGERS:
             return self.json_message("only unconfirmed triggers can be classified", 400)
@@ -287,8 +296,9 @@ class ReviewAudioView(HomeAssistantView):
             return self.json_message("invalid decision size", 413)
         try:
             data = json.loads(await request.read())
-            if not isinstance(data, dict) or data.get("decision") != "negative":
+            if not isinstance(data, dict) or data.get("decision") not in CONSENSUS_REASONS:
                 raise ValueError("decision")
+            option, reasons = CONSENSUS_REASONS[data["decision"]]
             digest, review_id = data.get("sha256"), data.get("review_id")
             hashes = data.get("teacher_hashes")
             if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
@@ -301,14 +311,16 @@ class ReviewAudioView(HomeAssistantView):
                 or any(not isinstance(h, str) or not re.fullmatch("[a-f0-9]{64}", h) for h in hashes)
             ):
                 raise ValueError("teachers")
-            if data.get("reason") not in CONSENSUS_REASONS:
+            if data.get("reason") not in reasons:
                 raise ValueError("reason")
         except (ValueError, TypeError):
-            return self.json_message("invalid negative decision", 400)
+            return self.json_message("invalid review decision", 400)
+        if options.get(option) is not True:
+            return self.json_message("this automatic decision is not enabled by the administrator", 403)
         evidence = {"review_id": review_id, "teacher_hashes": hashes, "reason": data["reason"]}
         try:
             result = await collector._run(
-                collector.store.review_consensus, category, device, filename, digest, evidence
+                collector.store.review_consensus, category, device, filename, digest, evidence, data["decision"]
             )
         except HomeAssistantError:
             return self.json_message("recording changed or already reviewed", 409)

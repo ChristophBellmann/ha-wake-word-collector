@@ -55,7 +55,8 @@
           "trainer_token": "Trainer-Token",
           "rollout_config": "Konfiguration für das Ausrollen",
           "esphome_url": "ESPHome Device Builder",
-          "allow_consensus_review": "Automatische Negativentscheidungen erlauben"
+          "allow_consensus_review": "Automatische Negativentscheidungen erlauben",
+          "allow_consensus_positive": "Automatische Aufruf-Entscheidungen erlauben"
         },
         "data_description": {
           "variants": "Durch Kommas getrennte Schreibweisen, die ebenfalls zählen, z. B. hey jarvas, hei jarvis. Eine Aufnahme, die nur daraus besteht (einmal oder mehrmals), ist fürs Training bereit; Wiederholungen werden in einzelne Clips getrennt.",
@@ -65,7 +66,8 @@
           "trainer_token": "Der Token aus der token_file des Dienstes.",
           "rollout_config": "Optional: die model_update-YAML-Datei neben den ESPHome-Konfigurationen, z. B. esphome/wake-word-model.yaml (relativ zum Konfigurationsordner von Home Assistant). Leer: kein Ausrollen aus Home Assistant.",
           "esphome_url": "Optional, z. B. http://127.0.0.1:6052. Leer: das ESPHome-Device-Builder-Add-on, das die ESPHome-Integration kennt.",
-          "allow_consensus_review": "Standardmäßig aus. Erlaubt dem authentifizierten Trainer, ungeprüfte Auslösungen negativ einzuordnen. Erst nach geprüftem Tokenwechsel und freigegebener Konsensrichtlinie einschalten."
+          "allow_consensus_review": "Standardmäßig aus. Erlaubt dem authentifizierten Trainer, ungeprüfte Auslösungen negativ einzuordnen. Erst nach geprüftem Tokenwechsel und freigegebener Konsensrichtlinie einschalten.",
+          "allow_consensus_positive": "Standardmäßig aus. Erlaubt dem authentifizierten Trainer, ungeprüfte Auslösungen als Aktivierungswort zu übernehmen, wenn beide Spracherkenner es schreiben und jeder kalibrierte Teacher hoch bewertet. Jede Entscheidung wird protokolliert und lässt sich in der Karte zurücknehmen."
         }
       }
     },

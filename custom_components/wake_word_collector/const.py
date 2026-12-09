@@ -11,6 +11,7 @@ CONF_SLUG = "slug"
 CONF_TRAINER_URL = "trainer_url"
 CONF_TRAINER_TOKEN = "trainer_token"
 CONF_ALLOW_CONSENSUS_REVIEW = "allow_consensus_review"
+CONF_ALLOW_CONSENSUS_POSITIVE = "allow_consensus_positive"
 # Model rollout: model_update configuration and ESPHome Device Builder.
 CONF_ROLLOUT_CONFIG = "rollout_config"
 CONF_ESPHOME_URL = "esphome_url"

@@ -515,6 +515,7 @@ class Store:
                         "note": record.get("note", ""),
                         "kind": record.get("kind", ""),
                         "auto_negative": record.get("auto_negative", False),
+                        "auto_positive": record.get("auto_positive", False),
                         "extracted_from": record.get("extracted_from"),
                         "extraction_state": record.get("extraction_state", ""),
                         "extraction_error": record.get("extraction_error", ""),
@@ -609,21 +610,24 @@ class Store:
 
     # Review -------------------------------------------------------------------
 
-    def review_consensus(self, category: str, device: str, filename: str, digest: str, evidence: dict) -> dict:
+    def review_consensus(
+        self, category: str, device: str, filename: str, digest: str, evidence: dict, decision: str = "negative"
+    ) -> dict:
         """Apply a workstation decision only to the unchanged unconfirmed trigger."""
-        if category != TRIGGERS:
+        if category != TRIGGERS or decision not in ("negative", "accept"):
             raise CollectorError("invalid_decision")
         source = self._path(category, device, filename)
         if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise CollectorError("extraction_changed")
-        record = self.review(category, device, filename, "negative", "Teacher-/STT-Konsens der Workstation")
+        record = self.review(category, device, filename, decision, "Teacher-/STT-Konsens der Workstation")
         self._append("analysis_decisions.jsonl", {**record, "evidence": evidence})
+        side = "negative" if decision == "negative" else "positive"
         self._update_record(
             device,
             filename,
             {
-                "auto_negative": True,
-                "negative_source": "teacher_stt_consensus",
+                f"auto_{side}": True,
+                f"{side}_source": "teacher_stt_consensus",
                 "analysis_review_id": evidence["review_id"],
             },
         )
