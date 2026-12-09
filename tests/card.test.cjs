@@ -56,6 +56,12 @@ function card(language) {
   html = de.shadowRoot.innerHTML;
   assert.ok(html.includes('War das Aktivierungswort') && html.includes('Fehlalarm') && html.includes('Auslösung'));
   assert.ok(!html.includes('ha_kitchen_20261003T120000'), 'Only activations in this view.');
+  de.filter = 'review';
+  de.render();
+  html = de.shadowRoot.innerHTML;
+  assert.ok(html.includes('ha_kitchen_20261003T120000') && !html.includes('ha_kitchen_20261003T130000'),
+    '"To check" shows exactly what its count says, not the activations.');
+  de.filter = 'triggers';
   await de.review(trigger, 'negative');
   assert.equal(calls.at(-1)[2].decision, 'negative');
   assert.equal(calls.at(-1)[2].category, 'triggers');

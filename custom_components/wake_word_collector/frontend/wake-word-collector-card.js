@@ -119,7 +119,8 @@ class WakeWordCollectorCard extends HTMLElement {
   items() {
     const items = this.collector()?.items || [];
     const groups = {
-      review: ['needs_review', 'rejected_transcript', 'triggers'],
+      // Same as the '{n} to check' count; activations have their own view.
+      review: ['needs_review', 'rejected_transcript'],
       candidates: ['candidates'],
       rejected: ['rejected_quality'],
       triggers: ['triggers'],
