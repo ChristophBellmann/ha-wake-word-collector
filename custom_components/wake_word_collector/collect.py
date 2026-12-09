@@ -646,7 +646,8 @@ class Store:
                 "analysis_review_id": evidence["review_id"],
             },
         )
-        return record
+        # A cut clip has a new hash: name the one the decision was made on.
+        return {**record, "source_sha256": digest}
 
     def review(self, category: str, device: str, filename: str, decision: str, note: str = "") -> dict:
         """accept: move to candidates; reject: move to rejected_quality (recoverable);

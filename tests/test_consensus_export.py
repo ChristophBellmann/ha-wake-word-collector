@@ -148,7 +148,9 @@ async def test_positive_consensus_needs_its_own_option(consensus_entry, hass, ha
     assert (await collector.async_list())[0]["category"] == "triggers"
     response = await client.post(url, json=_accept(record), headers=headers)
     assert response.status == 200
-    assert (await response.json())["category"] == "candidates"
+    answer = await response.json()
+    assert answer["category"] == "candidates" and answer["source_sha256"] == record["sha256"]
+    assert answer["sha256"] != record["sha256"]  # the accepted clip is the cut one
     [item] = await collector.async_list()
     assert item["category"] == "candidates" and item["auto_positive"] is True and item["auto_negative"] is False
     assert item["duration_ms"] == 1000  # cut to the window
