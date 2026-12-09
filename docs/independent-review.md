@@ -118,8 +118,13 @@ und jeder kalibrierte Teacher bewertet den Clip mindestens mit
 die Auslösung landet unter den freigegebenen Aufnahmen und geht damit ins
 nächste Training. Dafür gibt es die eigene, ebenfalls standardmäßig
 ausgeschaltete Option **Automatische Aufruf-Entscheidungen erlauben**. Die
-Negativfreigabe allein erlaubt keine Positive und umgekehrt. Auch diese
-Entscheidungen stehen in `analysis_decisions.jsonl` und lassen sich in der
+Negativfreigabe allein erlaubt keine Positive und umgekehrt. Der Trainer
+schickt dazu das Fenster mit dem Aktivierungswort: Der Collector schneidet die
+Auslösung darauf zu, bevor er sie übernimmt, denn das Modell lernt das Wort am
+Ende eines positiven Clips; Geräusche davor und danach gehörten sonst dazu.
+Das ungeschnittene Original bleibt unter `trim_backups/`. Ohne gültiges Fenster
+wird nichts übernommen. Auch diese Entscheidungen stehen mit Fenster und
+ursprünglicher Prüfsumme in `analysis_decisions.jsonl` und lassen sich in der
 Karte als Negativ oder Fehlaufnahme zurücknehmen.
 
 Der Recorder-Token lässt sich über **Neu konfigurieren** am vorhandenen

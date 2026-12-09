@@ -313,6 +313,18 @@ class ReviewAudioView(HomeAssistantView):
                 raise ValueError("teachers")
             if data.get("reason") not in reasons:
                 raise ValueError("reason")
+            window = data.get("window")
+            if data["decision"] == "accept":
+                # An accepted wake word comes with the window to keep.
+                if (
+                    not isinstance(window, dict)
+                    or set(window) != {"start_ms", "end_ms"}
+                    or any(type(window[k]) is not int for k in window)
+                    or not 0 <= window["start_ms"] < window["end_ms"] <= 120000
+                ):
+                    raise ValueError("window")
+            elif window is not None:
+                raise ValueError("window")
         except (ValueError, TypeError):
             return self.json_message("invalid review decision", 400)
         if options.get(option) is not True:
@@ -320,7 +332,7 @@ class ReviewAudioView(HomeAssistantView):
         evidence = {"review_id": review_id, "teacher_hashes": hashes, "reason": data["reason"]}
         try:
             result = await collector._run(
-                collector.store.review_consensus, category, device, filename, digest, evidence, data["decision"]
+                collector.store.review_consensus, category, device, filename, digest, evidence, data["decision"], window
             )
         except HomeAssistantError:
             return self.json_message("recording changed or already reviewed", 409)

@@ -611,14 +611,29 @@ class Store:
     # Review -------------------------------------------------------------------
 
     def review_consensus(
-        self, category: str, device: str, filename: str, digest: str, evidence: dict, decision: str = "negative"
+        self,
+        category: str,
+        device: str,
+        filename: str,
+        digest: str,
+        evidence: dict,
+        decision: str = "negative",
+        window: dict | None = None,
     ) -> dict:
-        """Apply a workstation decision only to the unchanged unconfirmed trigger."""
-        if category != TRIGGERS or decision not in ("negative", "accept"):
+        """Apply a workstation decision only to the unchanged unconfirmed trigger.
+
+        An accepted wake word is first cut to its window (original kept in
+        trim_backups/): the model learns the wake word at the end of a positive,
+        so noise before or after it must not stay in the clip.
+        """
+        if category != TRIGGERS or decision not in ("negative", "accept") or (window is None) != (decision != "accept"):
             raise CollectorError("invalid_decision")
         source = self._path(category, device, filename)
         if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise CollectorError("extraction_changed")
+        if window is not None:
+            trimmed = self.trim(category, device, filename, window["start_ms"], window["end_ms"], "keep")
+            evidence = {**evidence, "source_sha256": digest, "window": window, "backup": trimmed["backup"]}
         record = self.review(category, device, filename, decision, "Teacher-/STT-Konsens der Workstation")
         self._append("analysis_decisions.jsonl", {**record, "evidence": evidence})
         side = "negative" if decision == "negative" else "positive"

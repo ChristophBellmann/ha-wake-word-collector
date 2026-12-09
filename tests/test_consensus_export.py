@@ -1,6 +1,7 @@
 """Workstation decisions require an unchanged unconfirmed trigger and keep evidence."""
 
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -114,6 +115,7 @@ def _accept(record):
         "review_id": "nightly_run",
         "teacher_hashes": ["a" * 64],
         "reason": "wake_word_teacher_stt_consensus",
+        "window": {"start_ms": 500, "end_ms": 1500},
     }
 
 
@@ -135,15 +137,26 @@ async def test_positive_consensus_needs_its_own_option(consensus_entry, hass, ha
     assert (await client.post(url, json=wrong, headers=headers)).status == 400
     wrong = {**_accept(record), "decision": "negative"}
     assert (await client.post(url, json=wrong, headers=headers)).status == 400
+    # A negative never carries a window to cut.
+    wrong = {**_accept(record), "decision": "negative", "reason": "no_wake_word_teacher_stt_consensus"}
+    assert (await client.post(url, json=wrong, headers=headers)).status == 400
     assert (await client.post(url, json={**_accept(record), "sha256": "0" * 64}, headers=headers)).status == 409
+    # Without a valid window nothing is accepted: the clip would keep its noise.
+    for window in (None, {"start_ms": 900, "end_ms": 900}, {"start_ms": "0", "end_ms": 900}, {"end_ms": 900}):
+        broken = {**_accept(record), "window": window}
+        assert (await client.post(url, json=broken, headers=headers)).status == 400
+    assert (await collector.async_list())[0]["category"] == "triggers"
     response = await client.post(url, json=_accept(record), headers=headers)
     assert response.status == 200
     assert (await response.json())["category"] == "candidates"
     [item] = await collector.async_list()
     assert item["category"] == "candidates" and item["auto_positive"] is True and item["auto_negative"] is False
+    assert item["duration_ms"] == 1000  # cut to the window
     evidence = json.loads((collector.store.root / "analysis_decisions.jsonl").read_text().splitlines()[0])
-    assert evidence["decision"] == "accept"
+    assert evidence["decision"] == "accept" and evidence["evidence"]["window"] == {"start_ms": 500, "end_ms": 1500}
+    assert evidence["evidence"]["source_sha256"] == record["sha256"]
     assert evidence["evidence"]["reason"] == "wake_word_teacher_stt_consensus"
+    assert Path(evidence["evidence"]["backup"]).is_file()  # the uncut original stays
     # Recoverable through the ordinary review action.
     await collector.async_review("candidates", "bath", record["filename"], "negative")
     assert (await collector.async_list())[0]["category"] == "negatives"
@@ -158,6 +171,7 @@ async def test_positive_option_alone_never_allows_negatives(entry, hass, hass_cl
     url = "/api/wake_word_collector/export/hey_nova/review/triggers/bath/" + record["filename"]
     client = await hass_client_no_auth()
     negative = {**_accept(record), "decision": "negative", "reason": "no_wake_word_teacher_stt_consensus"}
+    negative.pop("window")
     response = await client.post(url, json=negative, headers={"X-Wakeword-Token": TOKEN})
     assert response.status == 403
     assert (await collector.async_list())[0]["category"] == "triggers"
